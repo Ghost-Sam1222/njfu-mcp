@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 
 from ..auth import EHALL_SERVICE, UiaAuthManager
-from ..errors import AuthExpiredError, InvalidArgumentError, SchemaChangedError
+from ..errors import AuthExpiredError, InvalidArgumentError, MaintenanceError, SchemaChangedError
 from ..http_client import HTTP_TIMEOUT, fetch_url
 from .base import CampusAdapter
 
@@ -291,7 +291,7 @@ class SportsAdapter(CampusAdapter):
                 login_obj["password"] = m_pass.group(1)
 
             op = self._opener_factory(jar, follow_redirects=False)
-            body = urllib.parse.urlencode({"json": json.dumps(login_obj)}).encode("utf-8")
+            body = urllib.parse.urlencode({"json": json.dumps(login_obj, separators=(",", ":"))}).encode("utf-8")
             req = urllib.request.Request(
                 f"{self.origin}{self.prefix}/publicForWard/forWard",
                 data=body,
@@ -306,6 +306,13 @@ class SportsAdapter(CampusAdapter):
             rl = fetch_url(op, req, timeout=HTTP_TIMEOUT, system=self.system_id, allow_redirect_codes=True, check_maintenance=False)
             if rl.status in (301, 302, 401, 403):
                 raise AuthExpiredError(f"{self.campus_label}羽毛球馆登录态失效", system=self.system_id)
+            if rl.status == 404 and ("/publicForWard/null" in rl.text or not rl.text.strip()):
+                last_err = MaintenanceError(
+                    f"{self.campus_label}羽毛球馆后端服务暂不可用（疑似校方维护、重启或处于非开放时段；接口未变更，请稍后再试）",
+                    system=self.system_id,
+                    http_status=rl.status,
+                )
+                continue
             if rl.status == 404 or not rl.text.strip():
                 last_err = SchemaChangedError(
                     f"{self.campus_label}羽毛球馆登录接口返回 HTTP {rl.status}（代理或会话抖动）",
@@ -345,7 +352,7 @@ class SportsAdapter(CampusAdapter):
             self._ensure_login(jar)
             op = self._opener_factory(jar, follow_redirects=False)
             body = urllib.parse.urlencode(
-                {"logintoken": self._token, "json": json.dumps(payload, ensure_ascii=False)}
+                {"logintoken": self._token, "json": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}
             ).encode("utf-8")
             req = urllib.request.Request(
                 f"{self.origin}{self.prefix}/publicForWard/forWard",
@@ -362,6 +369,13 @@ class SportsAdapter(CampusAdapter):
             if res.status in (301, 302, 401, 403):
                 self._clear_token()
                 raise AuthExpiredError(f"{self.campus_label}羽毛球馆会话已过期", system=self.system_id)
+            if res.status == 404 and ("/publicForWard/null" in res.text or not res.text.strip()):
+                last_err = MaintenanceError(
+                    f"{self.campus_label}羽毛球馆后端服务暂不可用（疑似校方维护、重启或处于非开放时段；接口未变更，请稍后再试）",
+                    system=self.system_id,
+                    http_status=res.status,
+                )
+                continue
             if res.status == 404 or not res.text.strip():
                 last_err = SchemaChangedError(
                     f"{self.campus_label}羽毛球馆转发接口返回 HTTP {res.status}",

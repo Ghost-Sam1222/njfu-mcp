@@ -33,8 +33,9 @@ from njfu_mcp.adapters.sjjx import parse_kyxl_grid_html, parse_xkjs_list_html
 from njfu_mcp.adapters.sjyr import parse_sjyr_user_detail
 from njfu_mcp.adapters.sports import SPORTS_CAMPUS_CONFIG, next_week_dates, parse_sports_grid_payload
 from njfu_mcp.adapters.teacher import parse_teacher_search_payload
+from njfu_mcp.adapters.zhxg import parse_leave_table
 from njfu_mcp.adapters.zzdy import parse_zzdy_page
-from njfu_mcp.errors import InvalidArgumentError
+from njfu_mcp.errors import InvalidArgumentError, NjfuError
 
 
 class TestCoreAdapters(unittest.TestCase):
@@ -150,6 +151,9 @@ class TestCoreAdapters(unittest.TestCase):
         self.assertEqual(bm_grid["slots"][0]["courts"][0]["venue"], "羽毛球馆")
 
         self.assertEqual(parse_sjyr_user_detail({"data": {"phone": "13812345678"}})["phone"], "138****5678")
+        with self.assertRaises(NjfuError) as zctx:
+            parse_leave_table("<div>抱歉，您没有权限访问该页面</div>")
+        self.assertEqual(zctx.exception.kind, "access_denied")
         body, hdr = _build_multipart_file("file", "a.jpg", b"\xff\xd8", "image/jpeg")
         self.assertIn("multipart/form-data", hdr)
         self.assertIn(b'filename="a.jpg"', body)

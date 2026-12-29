@@ -14,7 +14,7 @@ from typing import Any, Optional
 import urllib.parse
 
 from ..auth import UiaAuthManager, ZHXG_SERVICE
-from ..errors import AuthExpiredError, InvalidArgumentError, SchemaChangedError
+from ..errors import AuthExpiredError, InvalidArgumentError, NjfuError, SchemaChangedError
 from ..http_client import HttpResponse
 from .base import CampusAdapter
 
@@ -202,7 +202,19 @@ def parse_leave_table(html_text: str, *, table_kind: str = "leave") -> tuple[lis
     """解析 myqjmxlist（请假列表）或 myxjsqlist（销假列表）中的 #contentTable。"""
     m_tbl = re.search(r'<table[^>]+id=["\']contentTable["\'][^>]*>(.*?)</table>', html_text or "", re.S | re.I)
     if not m_tbl:
-        raise SchemaChangedError(f"智慧学工页面缺少 #contentTable（{table_kind}）", system="zhxg", detail=(html_text or "")[:200])
+        plain = _clean_html(html_text or "")
+        if any(k in plain for k in ("无权限", "无权访问", "没有权限", "未开通", "禁止访问", "角色不符")):
+            raise NjfuError(
+                "当前账号无权访问智慧学工本科请假模块（研究生请使用研究生管理系统）",
+                kind="access_denied",
+                system="zhxg",
+                detail=plain[:200],
+            )
+        raise SchemaChangedError(
+            f"智慧学工页面缺少 #contentTable（{table_kind}，可能当前账号无本科请假权限或身份不适用）",
+            system="zhxg",
+            detail=(html_text or "")[:200],
+        )
     rows = re.findall(r"<tr[^>]*>(.*?)</tr>", m_tbl.group(1), re.S | re.I)
     if not rows:
         return [], 0

@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 
 from ..auth import EHALL_SERVICE, UiaAuthManager
-from ..errors import AuthExpiredError, InvalidArgumentError, SchemaChangedError
+from ..errors import AuthExpiredError, InvalidArgumentError, NjfuError, SchemaChangedError
 from ..http_client import HTTP_TIMEOUT, fetch_url
 from .base import CampusAdapter
 
@@ -159,7 +159,14 @@ class SjyrAdapter(CampusAdapter):
             raise SchemaChangedError("实践育人平台 CAS 换票未返回合法 JSON", system="sjyr") from e
         tok = (d.get("data") or {}).get("token") if isinstance(d.get("data"), dict) else ""
         if not d.get("success") or not tok:
-            raise AuthExpiredError(f"实践育人平台换票失败：{d.get('message') or d.get('code')}", system="sjyr")
+            msg = str(d.get("message") or d.get("code") or "未知原因")
+            if any(k in msg for k in ("未在本地系统绑定", "无权", "未开通", "不存在")):
+                raise NjfuError(
+                    f"实践育人平台（青林）登录受限：{msg}（该平台主要面向本科生第二课堂，研究生账号通常未开通）",
+                    kind="access_denied",
+                    system="sjyr",
+                )
+            raise AuthExpiredError(f"实践育人平台换票失败：{msg}", system="sjyr")
         self._token = str(tok)
         self._token_at = time.time()
 
