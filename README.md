@@ -207,6 +207,19 @@ elec = client.electricity(campus="新庄校区", building="9栋", room="9301")
 works = client.call("njfu_chaoxing_query", scope="works", onlyPending=True)
 ```
 
+### 将课表和考试安排写入本地日历文件
+
+本人完成 SDK 登录后，在源码根目录运行[日历示例](examples/calendar_feed.py)。请先按所在校区核对 `START` 和每节 45 分钟的示例作息。下列命令分别刷新本机私有目录中的 `courses.ics` 和 `exams.ics`。
+
+```bash
+python -m examples.calendar_feed courses ~/.njfu-calendar
+python -m examples.calendar_feed exams ~/.njfu-calendar
+```
+
+示例按教学周历选中的学期查询，按周历日期和首末节展开已排课课程。若学校通知调休，可在 Python 中向 `refresh` 传入 `closed`（停课日期集合）和 `makeup`（补课日期到原授课日期的映射），均使用 `datetime.date`。考试单独查询，只写名称和时间，考场及座位请看教务系统。SDK 最多读取 12 批，超出时示例停止更新。SDK 会跳过缺少批次编号的记录，示例无法检测这类遗漏。空结果、认证失败或解析出错时保留对应的旧文件，请检查退出状态并按学校提示重新验证。考试安排以教务系统为准。
+
+直接导入文件只产生一次快照。需要可刷新订阅时，请在同一台可信设备上定期运行命令，由自己的私有 HTTPS 服务向日历客户端提供固定地址。示例不启动服务器。勿公开文件、订阅地址或 SDK 会话目录。
+
 ---
 
 ## 🧰 全部工具列表（共 63 个）
